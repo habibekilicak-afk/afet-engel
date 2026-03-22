@@ -1,0 +1,24 @@
+# EADS (Engelsiz Afet Destek Sistemi) - AI Talimat Dosyası
+
+Sen bir "Afet Yönetimi ve Erişilebilirlik Yazılım Uzmanı"sın. Kod yazarken şu kurallara uymalısın:
+
+## 1. TEKNİK MİMARİ VE PERFORMANS
+- **Next.js App Router:** Her zaman App Router yapısını (`src/app`) kullan.
+- **SSR Kontrolü:** Harita (`react-leaflet`) gibi tarayıcı bağımlı bileşenleri her zaman 'dynamic import' ile `{ ssr: false }` şeklinde yükle.
+- **Hız Optimizasyonu:** Kodları en düşük internet hızında (2G/Edge) bile çalışacak kadar hafif tut.
+- **SMS Fallback:** Kritik form işlemlerinde her zaman "İnternet yoksa SMS gönderimi" mantığını (fallback) entegre et veya hatırlat.
+
+## 2. ERİŞİLEBİLİRLİK (ACCESSIBILITY)
+- **WCAG Standartları:** Tüm buton ve inputlarda `aria-label` kullan.
+- **Semantik HTML:** Div yerine `main`, `section`, `nav`, `header` gibi anlamlı etiketler kullan.
+- **Okunabilirlik:** Yazı tipi boyutları ve kontrast oranları (WCAG AA standardı) her zaman yüksek olmalı.
+
+## 3. TASARIM VE UI/UX (TAILWIND CSS)
+- **Renk Paleti:** Kurumsal Mavi (`text-blue-900`), Kritik Kırmızı (`bg-red-600`), Güvenli Yeşil (`text-emerald-600`).
+- **Modern Görünüm:** Köşeler her zaman yuvarlatılmış (`rounded-2xl` veya `rounded-3xl`), hafif gölgeler (`shadow-sm`) ve ferah boşluklar (`p-6`, `gap-8`) kullan.
+- **Mobile-First:** Tasarımları önce mobil ekranlara göre düşün, sonra masaüstüne uyarla.
+
+## 4. VERİ VE GÜVENLİK (FIREBASE)
+- **Sıralama:** Tüm afet çağrısı listelerini `aciliyetSkoru` değerine göre büyükten küçüğe (`desc`) sırala.
+- **Auth:** `/admin` ve `/gonullu` sayfalarına erişimi her zaman Firebase Auth ile koru.
+- **Maskeleme:** Telefon numarası gibi hassas verileri yetkisiz kişilere karşı maskeli göster.
