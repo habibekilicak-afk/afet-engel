@@ -30,6 +30,9 @@ export default function AdminDashboard() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [durumFiltre, setDurumFiltre] = useState<string>("Tümü");
   const [aciliyetFiltre, setAciliyetFiltre] = useState<string>("Tümü");
+  const [mobilityFiltre, setMobilityFiltre] = useState<string>("Tümü");
+  const [electricityFiltre, setElectricityFiltre] = useState<string>("Tümü");
+  const [selectedResident, setSelectedResident] = useState<AfetzedeVerisi | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -105,6 +108,32 @@ export default function AdminDashboard() {
     }
   };
 
+  const exportToCSV = () => {
+    const headers = ["Ad Soyad", "Telefon", "Konum", "Kat", "Durum", "Aciliyet Skoru", "Mobilite", "Enerji Bağımlılığı", "Refakatçi", "Kayıt Tarihi"];
+    const rows = filtrelenmisListe.map(c => [
+      c.ad,
+      c.telefon,
+      c.konum ? `${c.konum.enlem}, ${c.konum.boylam}` : "Yok",
+      c.kat,
+      c.durum || "Beklemede",
+      c.aciliyetSkoru,
+      c.mobilityStatus,
+      c.electricityRequired ? "Evet" : "Hayır",
+      c.caregiverInfo?.ad || "Yok",
+      c.olusturulmaTarihi?.toDate ? c.olusturulmaTarihi.toDate().toLocaleString() : "Yok"
+    ]);
+
+    const csvContent = [headers, ...rows].map(e => e.join(",")).join("\n");
+    const blob = new Blob(["\ufeff" + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `EADS_Rapor_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   const [testYukleniyor, setTestYukleniyor] = useState(false);
 
   const handleTestVerisiYukle = async () => {
@@ -144,13 +173,18 @@ export default function AdminDashboard() {
     if (aciliyetFiltre === "Kritik") aciliyetOk = c.aciliyetSkoru >= 7;
     else if (aciliyetFiltre === "Orta") aciliyetOk = c.aciliyetSkoru >= 4 && c.aciliyetSkoru < 7;
     else if (aciliyetFiltre === "Düşük") aciliyetOk = c.aciliyetSkoru < 4;
-    return durumOk && aciliyetOk;
+    
+    const mobilityOk = mobilityFiltre === "Tümü" || c.mobilityStatus === mobilityFiltre;
+    const electricityOk = electricityFiltre === "Tümü" || (electricityFiltre === "Evet" ? c.electricityRequired : !c.electricityRequired);
+    
+    return durumOk && aciliyetOk && mobilityOk && electricityOk;
   });
 
   // İstatistikleri hesapla
   const toplamCagri = cagrilar.length;
-  const kritikVakalar = cagrilar.filter(c => c.aciliyetSkoru >= 7).length;
+  const kritikVakalar = cagrilar.filter(c => !c.isPreDisaster && c.aciliyetSkoru >= 7).length;
   const ulasilanlar = cagrilar.filter(c => c.durum === 'Ulaşıldı').length;
+  const vprSayisi = cagrilar.filter(c => c.isPreDisaster || c.durum === 'Ön Kayıtlı').length;
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900/50 font-sans text-slate-900 dark:text-slate-100 transition-colors duration-300">
@@ -169,7 +203,10 @@ export default function AdminDashboard() {
               <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:hidden">
                 EADS
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium hidden sm:block">Gerçek Zamanlı Operasyon Paneli</p>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-widest">Yetkili Erişimi - Gizli Veri</p>
+              </div>
             </div>
           </div>
           <div className="flex items-center gap-3 sm:gap-6">
@@ -219,7 +256,7 @@ export default function AdminDashboard() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
         {/* İstatistik Kartları */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           {/* Kart 1: Toplam Çağrı */}
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 p-6 flex items-center justify-between hover:-translate-y-1 transition-transform duration-300 overflow-hidden relative group">
             <div className="absolute -right-6 -top-6 w-24 h-24 bg-blue-50 dark:bg-blue-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
@@ -237,7 +274,7 @@ export default function AdminDashboard() {
             <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-red-500 to-rose-400"></div>
             <div className="absolute -right-6 -top-6 w-24 h-24 bg-red-50 dark:bg-red-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
             <div className="relative z-10">
-              <h3 className="text-sm font-semibold text-slate-500 dark:text-slate-400 mb-2">Acil Vakalar <span className="text-xs bg-slate-100 dark:bg-slate-700 px-2 py-0.5 rounded text-slate-500">Skor ≥ 7</span></h3>
+              <h3 className="text-sm font-semibold text-slate-500 dark:text-slate-400 mb-2">Acil Vakalar</h3>
               <div className="text-4xl font-black text-slate-800 dark:text-white tracking-tight">{kritikVakalar}</div>
             </div>
             <div className="relative z-10 w-14 h-14 bg-red-100 dark:bg-red-900/40 rounded-2xl flex items-center justify-center text-red-600 dark:text-red-400 shadow-inner">
@@ -250,11 +287,24 @@ export default function AdminDashboard() {
             <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-400"></div>
             <div className="absolute -right-6 -top-6 w-24 h-24 bg-emerald-50 dark:bg-emerald-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
             <div className="relative z-10">
-              <h3 className="text-sm font-semibold text-slate-500 dark:text-slate-400 mb-2">Tamamlanan Kuratarma</h3>
+              <h3 className="text-sm font-semibold text-slate-500 dark:text-slate-400 mb-2">Kurtarılanlar</h3>
               <div className="text-4xl font-black text-slate-800 dark:text-white tracking-tight">{ulasilanlar}</div>
             </div>
             <div className="relative z-10 w-14 h-14 bg-emerald-100 dark:bg-emerald-900/40 rounded-2xl flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-inner">
               <svg xmlns="http://www.w3.org/2000/svg" className="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+            </div>
+          </div>
+
+          {/* Kart 4: VPR Kayıtları */}
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 p-6 flex items-center justify-between hover:-translate-y-1 transition-transform duration-300 overflow-hidden relative group">
+            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-500 to-indigo-400"></div>
+            <div className="absolute -right-6 -top-6 w-24 h-24 bg-blue-50 dark:bg-blue-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
+            <div className="relative z-10">
+              <h3 className="text-sm font-semibold text-slate-500 dark:text-slate-400 mb-2">Hassas Nüfus (VPR)</h3>
+              <div className="text-4xl font-black text-slate-800 dark:text-white tracking-tight">{vprSayisi}</div>
+            </div>
+            <div className="relative z-10 w-14 h-14 bg-blue-100 dark:bg-blue-900/40 rounded-2xl flex items-center justify-center text-blue-600 dark:text-blue-400 shadow-inner">
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04M12 2.944V12m0 0l-3.5 3.5M12 12l3.5 3.5" /></svg>
             </div>
           </div>
         </div>
@@ -266,30 +316,38 @@ export default function AdminDashboard() {
         <div className="mb-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 p-4 flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-2">
             <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" /></svg>
-            <span className="text-sm font-bold text-slate-700 dark:text-slate-300">Filtrele:</span>
+            <span className="text-sm font-bold text-slate-700 dark:text-slate-300">Gelişmiş Filtreler:</span>
           </div>
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">Durum:</label>
+          <div className="flex items-center gap-4 flex-wrap">
             <select value={durumFiltre} onChange={(e) => setDurumFiltre(e.target.value)} className="text-sm font-bold bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 dark:text-slate-300 cursor-pointer">
-              <option value="Tümü">Tümü</option>
+              <option value="Tümü">Durum: Hepsi</option>
+              <option value="Ön Kayıtlı">🛡️ Ön Kayıtlı</option>
               <option value="Beklemede">⏳ Beklemede</option>
               <option value="Müdahale Ediliyor">🧑‍🚒 Müdahale Ediliyor</option>
               <option value="Ulaşıldı">✅ Ulaşıldı</option>
             </select>
-          </div>
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">Aciliyet:</label>
             <select value={aciliyetFiltre} onChange={(e) => setAciliyetFiltre(e.target.value)} className="text-sm font-bold bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 dark:text-slate-300 cursor-pointer">
-              <option value="Tümü">Tümü</option>
+              <option value="Tümü">Aciliyet: Tümü</option>
               <option value="Kritik">🔴 Kritik (≥7)</option>
               <option value="Orta">🟠 Orta (4-6)</option>
               <option value="Düşük">🟢 Düşük (&lt;4)</option>
             </select>
+            <select value={mobilityFiltre} onChange={(e) => setMobilityFiltre(e.target.value)} className="text-sm font-bold bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 dark:text-slate-300 cursor-pointer">
+              <option value="Tümü">Mobilite: Tümü</option>
+              <option value="WALKING">Yürüyebiliyor</option>
+              <option value="WHEELCHAIR">T. Sandalye</option>
+              <option value="BEDBOUND">Yatağa Bağımlı</option>
+            </select>
+            <select value={electricityFiltre} onChange={(e) => setElectricityFiltre(e.target.value)} className="text-sm font-bold bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 dark:text-slate-300 cursor-pointer">
+              <option value="Tümü">Elektrik: Hepsi</option>
+              <option value="Evet">⚡ Elektrik Gerekli</option>
+              <option value="Hayır">Gerekli Değil</option>
+            </select>
           </div>
-          {(durumFiltre !== "Tümü" || aciliyetFiltre !== "Tümü") && (
-            <button onClick={() => { setDurumFiltre("Tümü"); setAciliyetFiltre("Tümü"); }} className="ml-auto text-xs font-bold text-red-500 hover:text-red-700 transition-colors flex items-center gap-1">
+          {(durumFiltre !== "Tümü" || aciliyetFiltre !== "Tümü" || mobilityFiltre !== "Tümü" || electricityFiltre !== "Tümü") && (
+            <button onClick={() => { setDurumFiltre("Tümü"); setAciliyetFiltre("Tümü"); setMobilityFiltre("Tümü"); setElectricityFiltre("Tümü"); }} className="ml-auto text-xs font-bold text-red-500 hover:text-red-700 transition-colors flex items-center gap-1">
               <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-              Filtreleri Temizle ({filtrelenmisListe.length} sonuç)
+              Temizle ({filtrelenmisListe.length} sonuç)
             </button>
           )}
         </div>
@@ -308,14 +366,23 @@ export default function AdminDashboard() {
           <div className="p-6 border-b border-slate-100 dark:border-slate-700/50 flex justify-between items-center">
             <div>
               <h2 className="text-xl font-bold text-slate-800 dark:text-white flex items-center gap-3">
-                Aktif Vaka Listesi
+                Kayıt & Operasyon Listesi
               </h2>
               <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 font-medium">Aciliyet skoruna göre sıralanmıştır</p>
             </div>
-            {loading && <span className="text-sm flex items-center gap-2 text-blue-600 dark:text-blue-400 font-bold bg-blue-50 dark:bg-blue-900/30 px-3 py-1.5 rounded-full">
-              <svg className="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-              Senkronize ediliyor...
-            </span>}
+            <div className="flex items-center gap-3">
+              <button 
+                onClick={exportToCSV}
+                className="px-4 py-2 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 font-bold text-xs rounded-xl hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-all border border-emerald-200 dark:border-emerald-500/30 flex items-center gap-2"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                Excel/CSV İndir
+              </button>
+              {loading && <span className="text-sm flex items-center gap-2 text-blue-600 dark:text-blue-400 font-bold bg-blue-50 dark:bg-blue-900/30 px-3 py-1.5 rounded-full">
+                <svg className="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                Sync
+              </span>}
+            </div>
           </div>
 
           {filtrelenmisListe.length === 0 && !loading ? (
@@ -332,11 +399,11 @@ export default function AdminDashboard() {
                 <thead>
                   <tr className="bg-slate-50/50 dark:bg-slate-800/50 border-b border-slate-200/60 dark:border-slate-700">
                     <th className="p-5 font-bold text-xs tracking-wider text-slate-500 uppercase">Kimlik & Lokasyon</th>
+                    <th className="p-5 font-bold text-xs tracking-wider text-slate-500 uppercase">VPR İhtiyaçları</th>
                     <th className="p-5 font-bold text-xs tracking-wider text-slate-500 uppercase">İletişim</th>
-                    <th className="p-5 font-bold text-xs tracking-wider text-slate-500 uppercase">Özel Durum</th>
                     <th className="p-5 font-bold text-xs tracking-wider text-slate-500 uppercase text-center">Skor</th>
-                    <th className="p-5 font-bold text-xs tracking-wider text-slate-500 uppercase">Operasyon</th>
-                    <th className="p-5 font-bold text-xs tracking-wider text-slate-500 uppercase text-right">Aksiyon</th>
+                    <th className="p-5 font-bold text-xs tracking-wider text-slate-500 uppercase">Durum</th>
+                    <th className="p-5 font-bold text-xs tracking-wider text-slate-500 uppercase text-right">İşlem</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">
@@ -350,23 +417,31 @@ export default function AdminDashboard() {
                         <div className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1 flex items-center gap-1">
                           <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
                           Kat: {cagri.kat}
+                          {cagri.isPreDisaster && (
+                            <span className="ml-2 px-1.5 py-0.5 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded text-[10px] uppercase font-black tracking-tighter">ÖN KAYIT</span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="p-5 align-middle">
+                        <div className="flex flex-col gap-1.5">
+                          <div className="flex items-center gap-2">
+                            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${cagri.mobilityStatus === 'BEDBOUND' ? 'bg-red-100 text-red-600' : 'bg-blue-100 text-blue-600'}`}>
+                              {cagri.mobilityStatus === 'BEDBOUND' ? 'YATAĞA BAĞIMLI' : cagri.mobilityStatus === 'WHEELCHAIR' ? 'TEKERLEKLİ SANDALYE' : 'YÜRÜYEBİLİYOR'}
+                            </span>
+                            {cagri.electricityRequired && (
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded animate-pulse">⚡ ELEKTRİK ŞART</span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-600 dark:text-slate-400 font-semibold">
+                            🚑 Tahliye: {cagri.transportationNeeds === 'AMBULANCE' ? 'Ambulans' : cagri.transportationNeeds === 'LIFT_VAN' ? 'Engelli Aracı' : 'Otobüs'}
+                          </div>
                         </div>
                       </td>
                       <td className="p-5 align-middle">
                         <span className="inline-flex items-center font-semibold text-slate-700 dark:text-slate-300 text-sm">
                           {cagri.telefon}
                         </span>
-                      </td>
-                      <td className="p-5 align-middle">
-                        <div className="flex flex-col gap-2 items-start">
-                          <span className="text-slate-700 dark:text-slate-300 text-sm font-semibold">{cagri.engelGrubu !== 'DIGER' ? cagri.engelGrubu : 'Belirtilmedi'}</span>
-                          {String(cagri.cihazBagimliligi).toLowerCase() === "evet" && (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-500/30">
-                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-                              Cihaza Bağımlı
-                            </span>
-                          )}
-                        </div>
+                        {cagri.hasConsent && <div className="text-[9px] text-emerald-500 font-bold uppercase mt-1">✓ KVKK ONAYLI</div>}
                       </td>
                       <td className="p-5 align-middle text-center">
                         <div className={`mx-auto inline-flex items-center justify-center w-10 h-10 rounded-full font-black text-lg ${cagri.aciliyetSkoru >= 7
@@ -379,27 +454,39 @@ export default function AdminDashboard() {
                         </div>
                       </td>
                       <td className="p-5 align-middle">
-                        <span className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold ${cagri.durum === 'Ulaşıldı'
-                            ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30'
-                            : 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30'
+                         <span className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold ${cagri.durum === 'Ulaşıldı'
+                            ? 'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30'
+                            : (cagri.durum === 'Ön Kayıtlı' || cagri.isPreDisaster)
+                              ? 'bg-blue-50 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30'
+                              : 'bg-slate-50 dark:bg-slate-500/20 text-slate-700 dark:text-slate-400 border border-slate-200 dark:border-slate-500/30'
                           }`}>
-                          <span className={`w-2 h-2 rounded-full mr-2 ${cagri.durum === 'Ulaşıldı' ? 'bg-emerald-500' : 'bg-blue-500 animate-pulse'}`}></span>
-                          {cagri.durum || 'Beklemede'}
+                          <span className={`w-2 h-2 rounded-full mr-2 ${cagri.durum === 'Ulaşıldı' ? 'bg-emerald-500' : (cagri.durum === 'Ön Kayıtlı' || cagri.isPreDisaster) ? 'bg-blue-500' : 'bg-slate-400 animate-pulse'}`}></span>
+                          {cagri.durum || (cagri.isPreDisaster ? 'Ön Kayıtlı' : 'Beklemede')}
                         </span>
                       </td>
                       <td className="p-5 align-middle text-right">
-                        <div className="relative inline-block w-[140px]">
-                          <select
-                            value={cagri.durum || 'Beklemede'}
-                            onChange={(e) => handleDurumDegistir(cagri.id as string, e.target.value)}
-                            className="bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-sm font-bold rounded-xl focus:ring-4 focus:ring-blue-100 dark:focus:ring-blue-900/30 focus:border-blue-500 dark:focus:border-blue-500 block w-full px-3 py-2 outline-none cursor-pointer hover:border-slate-300 transition-all appearance-none"
+                        <div className="flex items-center justify-end gap-2">
+                          <button 
+                            onClick={() => setSelectedResident(cagri)}
+                            className="p-2 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors"
+                            title="Detaylı Profil"
                           >
-                            <option value="Beklemede">⏳ Beklemede</option>
-                            <option value="Müdahale Ediliyor">🧑‍🚒 Müdahale Ediliyor</option>
-                            <option value="Ulaşıldı">✅ Ulaşıldı</option>
-                          </select>
-                          <div className="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none text-slate-500">
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
+                            <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                          </button>
+                          <div className="relative inline-block w-[140px]">
+                            <select
+                              value={cagri.durum || 'Beklemede'}
+                              onChange={(e) => handleDurumDegistir(cagri.id as string, e.target.value)}
+                              className="bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-sm font-bold rounded-xl focus:ring-4 focus:ring-blue-100 dark:focus:ring-blue-900/30 focus:border-blue-500 dark:focus:border-blue-500 block w-full px-3 py-2 outline-none cursor-pointer hover:border-slate-300 transition-all appearance-none"
+                            >
+                              <option value="Beklemede">⏳ Beklemede</option>
+                              <option value="Müdahale Ediliyor">🧑‍🚒 Müdahale Ediliyor</option>
+                              <option value="Ulaşıldı">✅ Ulaşıldı</option>
+                              <option value="Ön Kayıtlı">🛡️ Ön Kayıtlı</option>
+                            </select>
+                            <div className="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none text-slate-500">
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </div>
                           </div>
                         </div>
                       </td>
@@ -411,6 +498,90 @@ export default function AdminDashboard() {
           )}
         </div>
       </main>
+
+      {/* Resident Profile Modal */}
+      {selectedResident && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300">
+          <div className="bg-white dark:bg-slate-800 w-full max-w-2xl rounded-3xl shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-700">
+            <div className="p-6 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center bg-slate-50/50 dark:bg-slate-900/50">
+              <div className="flex items-center gap-4">
+                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center font-black text-xl ${selectedResident.aciliyetSkoru >= 7 ? 'bg-red-100 text-red-600' : 'bg-blue-100 text-blue-600'}`}>
+                  {selectedResident.aciliyetSkoru}
+                </div>
+                <div>
+                  <h3 className="text-xl font-black text-slate-900 dark:text-white uppercase tracking-tight">{selectedResident.ad}</h3>
+                  <p className="text-xs text-slate-500 font-bold uppercase tracking-widest">{selectedResident.isPreDisaster ? '🛡️ Ön Kayıtlı Sakin' : '🚨 Acil Durum Vakası'}</p>
+                </div>
+              </div>
+              <button onClick={() => setSelectedResident(null)} className="p-2 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+              </button>
+            </div>
+            
+            <div className="p-8 grid grid-cols-1 md:grid-cols-2 gap-8 max-h-[70vh] overflow-y-auto">
+               <div className="space-y-6">
+                  <section>
+                    <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 border-b border-slate-100 pb-1">İletişim & Konum</h4>
+                    <div className="space-y-2">
+                       <p className="text-sm font-semibold flex justify-between"><span>Telefon:</span> <span className="text-blue-600">{selectedResident.telefon}</span></p>
+                       <p className="text-sm font-semibold flex justify-between"><span>Y. Telefon:</span> <span className="text-slate-600">{selectedResident.yakinTelefon || '-'}</span></p>
+                       <p className="text-sm font-semibold flex justify-between"><span>Kat:</span> <span className="text-slate-900 dark:text-white">{selectedResident.kat}</span></p>
+                    </div>
+                  </section>
+                  <section>
+                    <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 border-b border-slate-100 pb-1">Özel Gereksinimler</h4>
+                    <div className="space-y-3">
+                       <div className="flex flex-wrap gap-2">
+                          <span className="px-2 py-1 bg-slate-100 dark:bg-slate-700 rounded text-[11px] font-bold">{selectedResident.engelGrubu}</span>
+                          {selectedResident.electricityRequired && <span className="px-2 py-1 bg-amber-100 text-amber-700 rounded text-[11px] font-bold">⚡ ENERJİ BAĞIMLI</span>}
+                          {selectedResident.hasServiceAnimal && <span className="px-2 py-1 bg-emerald-100 text-emerald-700 rounded text-[11px] font-bold">🐕 HİZMET HAYVANI</span>}
+                       </div>
+                       <p className="text-[11px] text-slate-600 leading-relaxed italic border-l-2 border-blue-200 pl-3">
+                         {selectedResident.medicalEquipmentDetails || "Tıbbi ekipman detayı girilmemiş."}
+                       </p>
+                    </div>
+                  </section>
+               </div>
+
+               <div className="space-y-6">
+                  <section>
+                    <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 border-b border-slate-100 pb-1">Bakıcı / Refakatçi</h4>
+                    {selectedResident.caregiverInfo?.ad ? (
+                      <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-2xl border border-blue-100 dark:border-blue-800">
+                        <p className="text-sm font-bold text-blue-900 dark:text-blue-200">{selectedResident.caregiverInfo.ad}</p>
+                        <p className="text-xs text-blue-700 dark:text-blue-400 mt-1 font-mono">{selectedResident.caregiverInfo.telefon}</p>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-slate-400 font-medium">Kayıtlı bakıcı bilgisi yok.</p>
+                    )}
+                  </section>
+                  <section>
+                    <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 border-b border-slate-100 pb-1">Notlar</h4>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-slate-900 p-3 rounded-2xl">
+                      {selectedResident.acilNotlar || "Ek not bulunmuyor."}
+                    </p>
+                  </section>
+               </div>
+            </div>
+
+            <div className="p-6 bg-slate-50 dark:bg-slate-900/50 border-t border-slate-100 dark:border-slate-700 flex justify-end gap-3">
+                <button 
+                  onClick={() => setSelectedResident(null)}
+                  className="px-6 py-2.5 bg-white dark:bg-slate-800 text-slate-600 font-bold text-xs rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100"
+                >
+                  Kapat
+                </button>
+                <a 
+                  href={`tel:${selectedResident.telefon}`}
+                  className="px-6 py-2.5 bg-blue-600 text-white font-bold text-xs rounded-xl shadow-lg shadow-blue-600/20 hover:bg-blue-700 flex items-center gap-2"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" /></svg>
+                  Hemen Ara
+                </a>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -7,11 +7,17 @@
 ---
 
 ## 1. Vizyon ve Amaç
-EADS, afet anlarında en yüksek risk altındaki bireylerin (engelli, yaşlı, kronik hasta) hayata tutunmasını sağlamak için geliştirilmiş, **erişilebilirlik odaklı** bir arama-kurtarma koordinasyon sistemidir. "Kimse geride kalmasın" vizyonuyla, teknolojik engelleri ortadan kaldırır.
+EADS, afet anlarında en yüksek risk altındaki bireylerin (engelli, yaşlı, kronik hasta) hayata tutunmasını sağlamak için geliştirilmiş, **erişilebilirlik odaklı** bir arama-kurtarma koordinasyon sistemidir. "Kimse geride kalmasın" vizyonuyla, sadece afet anında değil, **afet öncesinde de** bireylerin sisteme kayıt olmasını sağlayarak risk haritaları ve kurtarma planları için veri temeli oluşturur.
 
 ---
 
 ## 2. Temel Özellikler (Unique Value Propositions)
+
+### 🛡️ 2.0. Proaktif Kayıt (VPR - Vulnerable Populations Registry)
+EADS, küresel **VPR (Hassas Nüfus Kayıt Sistemi)** standartlarına uygun olarak tasarlanmıştır.
+- **Detaylı Profilleme:** Hareket kabiliyeti (yürüyebilir, tekerlekli sandalye, yatağa bağımlı), elektrik bağımlılığı ve tahliye aracı ihtiyacı gibi kritik verilerin önceden toplanması.
+- **Veri Güvencesi:** Afet anında cihaza ulaşılamasa dahi, ekiplerin önceden kayıtlı VPR verileri üzerinden nokta atışı müdahale edebilmesini sağlar.
+- **🛡️ Gizlilik ve KVKK:** Veriler uçtan uca şifrelenir ve sadece afet anında yetkili kurtarma ekipleri tarafından "bilmesi gereken" (need-to-know) prensibiyle erişilebilir.
 
 ### 🔊 2.1. İleri Seviye Erişilebilirlik
 - **Speech-to-Text (STT):** Konuşarak yardım çağrısı oluşturabilme.
@@ -45,6 +51,10 @@ EADS, afet anlarında en yüksek risk altındaki bireylerin (engelli, yaşlı, k
 ## 4. Güvenlik ve Erişilebilirlik Standartları
 - **WCAG AA:** Tüm bileşenler `aria-label` ve semantik HTML ile ekran okuyucu uyumludur.
 - **Dark Mode:** Göz yorgunluğunu azaltan ve enerji tasarrufu sağlayan kalıcı karanlık mod.
+- **🔐 Veri Gizliliği (KVKK):** 
+  - Mandatlı kullanıcı onayı (Consent Management).
+  - Yetkili bazlı (Role-based) veri erişimi.
+  - Hassas verilerin şifrelenmiş iletimi ve depolanması.
 - **Veri Güvenliği:** Firebase üzerinden yetkilendirilmiş, şifreli veri iletimi.
 
 ---

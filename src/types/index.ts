@@ -17,8 +17,24 @@ export interface AfetzedeVerisi {
   kat: number;
   aciliyetSkoru: number;
   acilNotlar?: string;
-  durum?: "Beklemede" | "Ulaşıldı" | "Müdahale Ediliyor";
+  durum?: "Beklemede" | "Ulaşıldı" | "Müdahale Ediliyor" | "Ön Kayıtlı";
   sesliMesaj?: string;
+  isPreDisaster?: boolean;
+  olusturulmaTarihi?: any;
+  // VPR Standards
+  mobilityStatus?: 'WALKING' | 'WHEELCHAIR' | 'BEDBOUND';
+  electricityRequired?: boolean;
+  transportationNeeds?: 'BUS' | 'AMBULANCE' | 'LIFT_VAN';
+  languagePreference?: string;
+  hasConsent?: boolean;
+  // Advanced VPR (Global Standards)
+  hasServiceAnimal?: boolean;
+  caregiverInfo?: {
+    ad: string;
+    telefon: string;
+  };
+  medicalEquipmentDetails?: string;
+  lastVerified?: any;
   konum?: {
     enlem: number;
     boylam: number;

@@ -87,9 +87,14 @@ export default function MapComponent({ cagrilar }: MapComponentProps) {
         >
           <Popup>
             <div className="font-sans">
-              <h3 className="font-bold text-blue-900 border-b pb-1 mb-1">{cagri.ad}</h3>
+              <div className="flex items-center justify-between border-b pb-1 mb-1">
+                <h3 className="font-bold text-blue-900">{cagri.ad}</h3>
+                {(cagri.isPreDisaster || cagri.durum === 'Ön Kayıtlı') && (
+                  <span className="text-[9px] bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded font-black">VPR</span>
+                )}
+              </div>
               <p className="text-sm"><strong>Durum:</strong> {cagri.durum || "Beklemede"}</p>
-              <p className="text-sm"><strong>Aciliyet Skoru:</strong> {cagri.aciliyetSkoru}/10</p>
+              {!cagri.isPreDisaster && <p className="text-sm"><strong>Aciliyet Skoru:</strong> {cagri.aciliyetSkoru}/10</p>}
               <p className="text-sm"><strong>Engel:</strong> {cagri.engelGrubu === "DIGER" ? "Belirtilmedi" : cagri.engelGrubu}</p>
               <p className="text-sm text-slate-500 mt-1">Kat: {cagri.kat}</p>
             </div>

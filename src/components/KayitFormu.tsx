@@ -15,6 +15,8 @@ export default function KayitFormu() {
   const [isOffline, setIsOffline] = useState(false);
   const [sosActive, setSosActive] = useState(false);
   const [cagriDocId, setCagriDocId] = useState<string | null>(null);
+  const [step, setStep] = useState(1);
+  const [formMode, setFormMode] = useState<'EMERGENCY' | 'PRE_DISASTER'>('EMERGENCY');
   const sosIntervalRef = useRef<any>(null);
   
   const [formData, setFormData] = useState<Partial<AfetzedeVerisi>>({
@@ -26,6 +28,14 @@ export default function KayitFormu() {
     kat: 1,
     aciliyetSkoru: 0,
     acilNotlar: "",
+    mobilityStatus: "WALKING",
+    electricityRequired: false,
+    transportationNeeds: "BUS",
+    languagePreference: "Türkçe",
+    hasConsent: false,
+    hasServiceAnimal: false,
+    caregiverInfo: { ad: "", telefon: "" },
+    medicalEquipmentDetails: "",
   });
 
   const [konum, setKonum] = useState<{ lat: number; lng: number } | null>(null);
@@ -72,8 +82,20 @@ export default function KayitFormu() {
       if (!window.speechSynthesis) {
         setTtsSupported(false);
       }
+
+      // Mode listener
+      const handleModeChange = (e: any) => {
+        setFormMode(e.detail);
+        if (e.detail === 'PRE_DISASTER') {
+          speakText("Afet öncesi kayıt modu seçildi. Bu form ile bilgilerinizi önceden sisteme kaydedebilirsiniz.");
+        } else {
+          speakText("Acil yardım modu seçildi.");
+        }
+      };
+      window.addEventListener('set-form-mode', handleModeChange);
+      return () => window.removeEventListener('set-form-mode', handleModeChange);
     }
-  }, []);
+  }, [ttsEnabled]); // Added ttsEnabled to ensure speakText has latest state or use a ref
 
   useEffect(() => {
     setIsOffline(!navigator.onLine);
@@ -186,7 +208,8 @@ export default function KayitFormu() {
       const tamVeri = {
         ...formData,
         aciliyetSkoru: skor,
-        durum: "Beklemede",
+        durum: formMode === 'PRE_DISASTER' ? "Ön Kayıtlı" : "Beklemede",
+        isPreDisaster: formMode === 'PRE_DISASTER',
         konum: konum ? { enlem: konum.lat, boylam: konum.lng, adres: "", kat: formData.kat || 1 } : null,
         olusturulmaTarihi: serverTimestamp(),
       };
@@ -195,8 +218,13 @@ export default function KayitFormu() {
         setCagriDocId(docRef.id);
       });
 
-      speakText("Yardım çağrınız alındı. Ekipler en kısa sürede size ulaşacaktır. Ekip yaklaştığında sesli olarak bilgilendirileceksiniz.");
-      alert(`Yardım çağrınız alındı!\nAd: ${tamVeri.ad}\nAciliyet Skoru: ${skor}/10`);
+      if (formMode === 'PRE_DISASTER') {
+        speakText("Bilgileriniz başarıyla sisteme kaydedildi. Afet durumunda ekipler bu verilere ulaşabilecektir.");
+        alert("Kaydınız başarıyla oluşturuldu! Bilgileriniz güvenle saklanmaktadır.");
+      } else {
+        speakText("Yardım çağrınız alındı. Ekipler en kısa sürede size ulaşacaktır. Ekip yaklaştığında sesli olarak bilgilendirileceksiniz.");
+        alert(`Yardım çağrınız alındı!\nAd: ${tamVeri.ad}\nAciliyet Skoru: ${skor}/10`);
+      }
 
       setFormData({
         ad: "",
@@ -207,6 +235,13 @@ export default function KayitFormu() {
         kat: 1,
         aciliyetSkoru: 0,
         acilNotlar: "",
+        mobilityStatus: "WALKING",
+        electricityRequired: false,
+        transportationNeeds: "BUS",
+        hasConsent: false,
+        hasServiceAnimal: false,
+        caregiverInfo: { ad: "", telefon: "" },
+        medicalEquipmentDetails: "",
       });
       setKonum(null);
     } catch (error) {
@@ -336,13 +371,33 @@ EADS Sistemi ile gonderildi.`;
             </div>
             <div>
               <h1 id="form-title" className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
-                Afetzede Kayıt Formu
+                {formMode === 'PRE_DISASTER' ? 'Afet Öncesi Güvenli Kayıt' : 'Afetzede Acil Kayıt Formu'}
               </h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 font-medium">Acil destek ekiplerinin size ulaşması için formu doldurun.</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 font-medium">
+                {formMode === 'PRE_DISASTER' 
+                  ? 'Afet anında size ulaşılabilmesi için bilgilerinizi önceden kaydedin.' 
+                  : 'Acil destek ekiplerinin size ulaşması için formu doldurun.'}
+              </p>
             </div>
           </div>
           
           <div className="flex items-center gap-2">
+            <div className="flex bg-slate-100 dark:bg-slate-700 p-1 rounded-xl mr-2">
+              <button
+                type="button"
+                onClick={() => setFormMode('EMERGENCY')}
+                className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${formMode === 'EMERGENCY' ? 'bg-red-600 text-white shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700'}`}
+              >
+                ACİL
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormMode('PRE_DISASTER')}
+                className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${formMode === 'PRE_DISASTER' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700'}`}
+              >
+                ÖN KAYIT
+              </button>
+            </div>
             {ttsSupported && (
               <button
                 type="button"
@@ -389,190 +444,311 @@ EADS Sistemi ile gonderildi.`;
         )}
 
         <form onSubmit={handleYardimCagrisi} className="space-y-6" aria-live="polite">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <label htmlFor="ad" className="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300">
-                Ad Soyad <span className="text-red-500" aria-hidden="true">*</span>
-              </label>
-              <input
-                type="text"
-                id="ad"
-                name="ad"
-                value={formData.ad}
-                onChange={handleInputChange}
-                onFocus={() => handleFocus("Lütfen adınızı ve soyadınızı giriniz.")}
-                required
-                aria-required="true"
-                placeholder="Örn: Ahmet Yılmaz"
-                className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 outline-none text-slate-900 dark:text-white placeholder-slate-400 transition-all ring-offset-2 dark:ring-offset-slate-800 shadow-sm hover:border-slate-300 dark:hover:border-slate-600"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="telefon" className="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300">
-                Telefon Numarası <span className="text-red-500" aria-hidden="true">*</span>
-              </label>
-              <input
-                type="tel"
-                id="telefon"
-                name="telefon"
-                value={formData.telefon}
-                onChange={handleInputChange}
-                onFocus={() => handleFocus("Lütfen size ulaşabileceğimiz on haneli cep telefonu numaranızı giriniz.")}
-                required
-                aria-required="true"
-                placeholder="05XX XXX XX XX"
-                className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 outline-none text-slate-900 dark:text-white placeholder-slate-400 transition-all ring-offset-2 dark:ring-offset-slate-800 shadow-sm hover:border-slate-300 dark:hover:border-slate-600"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <label htmlFor="yakinTelefon" className="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300">
-                Yakın Telef. (SMS Bildirimi)
-              </label>
-              <input
-                type="tel"
-                id="yakinTelefon"
-                name="yakinTelefon"
-                value={formData.yakinTelefon}
-                onChange={handleInputChange}
-                onFocus={() => handleFocus("Bulunduğunuz durumu haber vermemiz için ailenizden birinin iletişim numarasını isteğe bağlı girebilirsiniz.")}
-                placeholder="Ailenizden birinin no.su"
-                className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-slate-900 dark:text-white placeholder-slate-400 transition-all ring-offset-2 dark:ring-offset-slate-800"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="engelGrubu" className="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300">
-                Engel / Özel Durum
-              </label>
-              <div className="relative">
-                <select
-                  id="engelGrubu"
-                  name="engelGrubu"
-                  value={formData.engelGrubu}
-                  onChange={handleInputChange}
-                  onFocus={() => handleFocus("Engel türünüzü veya özel durumunuzu listeden seçiniz. Boşluk tuşu ile listeyi açabilirsiniz.")}
-                  className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-slate-900 dark:text-white appearance-none cursor-pointer ring-offset-2 dark:ring-offset-slate-800"
-                >
-                  {Object.values(EngelGrubu).map((g) => (
-                    <option key={g} value={g}>{g}</option>
-                  ))}
-                </select>
-                <div className="absolute inset-y-0 right-0 flex items-center px-4 pointer-events-none text-slate-500">
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
+          {/* Progress Bar */}
+          <div className="mb-8 overflow-hidden">
+            <div className="flex justify-between items-center mb-3">
+              {[1, 2, 3, 4].map((s) => (
+                <div key={s} className="flex flex-col items-center flex-1 relative">
+                  <div className={`w-10 h-10 rounded-2xl flex items-center justify-center text-sm font-black transition-all duration-500 z-10 ${step === s ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/40 scale-110' : step > s ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/20' : 'bg-slate-100 dark:bg-slate-700 text-slate-400'}`}>
+                    {step > s ? (
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
+                    ) : s}
+                  </div>
+                  <span className={`text-[10px] mt-2 font-bold uppercase tracking-wider ${step === s ? 'text-blue-600' : step > s ? 'text-emerald-500' : 'text-slate-400'}`}>
+                    {s === 1 ? 'Kişisel' : s === 2 ? 'İhtiyaçlar' : s === 3 ? 'Destek' : 'Onay'}
+                  </span>
                 </div>
-              </div>
+              ))}
+            </div>
+            <div className="h-2 w-full bg-slate-100 dark:bg-slate-700 rounded-full relative overflow-hidden">
+              <div 
+                className="absolute top-0 left-0 h-full bg-gradient-to-r from-blue-600 to-indigo-500 transition-all duration-700 ease-out rounded-full"
+                style={{ width: `${((step - 1) / 3) * 100}%` }}
+              ></div>
             </div>
           </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <label htmlFor="kat" className="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300">
-                Bulunduğunuz Kat
-              </label>
-              <input
-                type="number"
-                id="kat"
-                name="kat"
-                value={formData.kat}
-                onChange={handleInputChange}
-                onFocus={() => handleFocus("Şu anda bulunduğunuz binanın kaçıncı katında olduğunuzu sayı olarak yazınız.")}
-                min="1"
-                placeholder="Örn: 3"
-                className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-slate-900 dark:text-white placeholder-slate-400 transition-all ring-offset-2 dark:ring-offset-slate-800"
-              />
-            </div>
-            
-            <div className="flex flex-col justify-end">
-              <label className="flex items-center p-3 mt-1 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 rounded-xl cursor-pointer hover:bg-red-100 dark:hover:bg-red-500/20 transition-colors group focus-within:ring-2 focus-within:ring-red-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-slate-800">
-                <div className="flex items-center justify-center mr-3">
+
+          {/* STEP 1: Temel Bilgiler */}
+          {step === 1 && (
+            <div className="space-y-6 animate-fade-in-up">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label htmlFor="ad" className="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300 uppercase tracking-tight text-xs">
+                    Ad Soyad <span className="text-red-500">*</span>
+                  </label>
                   <input
-                    type="checkbox"
-                    id="cihazBagimliligi"
-                    name="cihazBagimliligi"
-                    checked={formData.cihazBagimliligi}
+                    type="text"
+                    id="ad"
+                    name="ad"
+                    value={formData.ad}
                     onChange={handleInputChange}
-                    onFocus={() => handleFocus("Oksijen tüpü, diyaliz makinesi benzeri hayati bir cihaza bağımlıysanız bu kutuyu boşluk tuşuyla işaretleyin.")}
-                    aria-label="Hayati bir cihaza bağımlıyım (Oksijen tüpü, diyaliz makinesi vb.)"
-                    className="w-5 h-5 text-red-600 bg-white border-red-300 rounded outline-none transition-shadow"
+                    onFocus={() => handleFocus("Lütfen adınızı ve soyadınızı giriniz.")}
+                    required
+                    placeholder="Örn: Ahmet Yılmaz"
+                    className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-2xl focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 outline-none text-slate-900 dark:text-white transition-all shadow-sm"
                   />
                 </div>
                 <div>
-                  <span className="block text-sm font-bold text-red-700 dark:text-red-400">
-                    Hayati Cihaza Bağımlıyım
-                  </span>
-                  <span className="block text-[11px] text-red-600/70 dark:text-red-400/70 mt-0.5 leading-tight">
-                    (Oksijen, Diyaliz vb.)
-                  </span>
+                  <label htmlFor="telefon" className="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300 uppercase tracking-tight text-xs">
+                    Telefon Numarası <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="tel"
+                    id="telefon"
+                    name="telefon"
+                    value={formData.telefon}
+                    onChange={handleInputChange}
+                    onFocus={() => handleFocus("Lütfen on haneli cep telefonu numaranızı giriniz.")}
+                    required
+                    placeholder="05XX XXX XX XX"
+                    className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-2xl focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 outline-none text-slate-900 dark:text-white transition-all shadow-sm"
+                  />
                 </div>
-              </label>
+              </div>
+              <div className="p-5 bg-blue-50/30 dark:bg-blue-500/5 border border-blue-100/50 dark:border-blue-500/10 rounded-2xl">
+                <label htmlFor="yakinTelefon" className="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300 uppercase tracking-tight text-xs">
+                  Yakın Telefonu (Acil Durum Bildirimi İçin)
+                </label>
+                <input
+                  type="tel"
+                  id="yakinTelefon"
+                  name="yakinTelefon"
+                  value={formData.yakinTelefon}
+                  onChange={handleInputChange}
+                  placeholder="Ailenizden birinin no.su"
+                  className="w-full px-5 py-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-slate-900 dark:text-white transition-all"
+                />
+              </div>
             </div>
-          </div>
+          )}
 
-          <div>
-            <label htmlFor="acilNotlar" className="flex items-center justify-between text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300">
-              <span>Acil Durum Notu (Varsa)</span>
-              {isListening && <span className="text-xs font-bold text-red-500 flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>Dinleniyor...</span>}
-            </label>
-            <textarea
-              id="acilNotlar"
-              name="acilNotlar"
-              value={formData.acilNotlar}
-              onChange={handleInputChange}
-              onFocus={() => handleFocus("Kurtarma ekiplerine iletmek istediğiniz detaylı durumunuzu buraya yazabilirsiniz. Veya mikrofon tuşunu kullanarak sesli söyleyebilirsiniz.")}
-              rows={3}
-              placeholder="Ekiplere iletmek istediğiniz detaylı durum notu... İsterseniz üstteki mikrofon ikonuna basarak sesli de yazdırabilirsiniz."
-              className={`w-full px-4 py-3 bg-slate-50 dark:bg-slate-900/50 border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-slate-900 dark:text-white placeholder-slate-400 transition-all ring-offset-2 dark:ring-offset-slate-800 ${isListening ? 'border-red-300 dark:border-red-500 shadow-md shadow-red-500/10' : 'border-slate-200 dark:border-slate-700'}`}
-            ></textarea>
-          </div>
+          {/* STEP 2: Özel İhtiyaçlar */}
+          {step === 2 && (
+            <div className="space-y-6 animate-fade-in-up">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label htmlFor="engelGrubu" className="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300 uppercase tracking-tight text-xs">
+                    Engel / Özel Durum
+                  </label>
+                  <select
+                    id="engelGrubu"
+                    name="engelGrubu"
+                    value={formData.engelGrubu}
+                    onChange={handleInputChange}
+                    className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl focus:ring-4 focus:ring-blue-500/20 outline-none"
+                  >
+                    {Object.values(EngelGrubu).map((g) => (
+                      <option key={g} value={g}>{g}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="mobilityStatus" className="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300 uppercase tracking-tight text-xs">
+                    Hareket Kabiliyeti
+                  </label>
+                  <select
+                    id="mobilityStatus"
+                    name="mobilityStatus"
+                    value={formData.mobilityStatus}
+                    onChange={handleInputChange}
+                    className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl focus:ring-4 focus:ring-blue-500/20 outline-none"
+                  >
+                    <option value="WALKING">Yürüyebiliyor</option>
+                    <option value="WHEELCHAIR">Tekerlekli Sandalye Kullanıyor</option>
+                    <option value="BEDBOUND">Yatağa Bağımlı (Sedyeye İhtiyaç Var)</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center pt-2">
+                <div>
+                  <label htmlFor="transportationNeeds" className="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300 uppercase tracking-tight text-xs">
+                    Tahliye Aracı İhtiyacı
+                  </label>
+                  <select
+                    id="transportationNeeds"
+                    name="transportationNeeds"
+                    value={formData.transportationNeeds}
+                    onChange={handleInputChange}
+                    className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl focus:ring-4 focus:ring-blue-500/20 outline-none"
+                  >
+                    <option value="BUS">Toplu Taşıma / Otobüs Uygundur</option>
+                    <option value="LIFT_VAN">Liftli / Rampalı Engelli Aracı</option>
+                    <option value="AMBULANCE">Tıbbi Müdahale / Ambulans</option>
+                  </select>
+                </div>
+                <label className="flex items-center p-4 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-2xl cursor-pointer hover:shadow-md transition-shadow ring-offset-2 focus-within:ring-2 focus-within:ring-amber-500">
+                  <div className="flex-shrink-0 w-6 h-6 flex items-center justify-center">
+                    <input
+                      type="checkbox"
+                      name="electricityRequired"
+                      checked={formData.electricityRequired}
+                      onChange={handleInputChange}
+                      className="w-5 h-5 text-amber-600 rounded-md"
+                    />
+                  </div>
+                  <div className="ml-4">
+                    <span className="block text-xs font-black text-amber-800 dark:text-amber-400 uppercase tracking-widest">Kritik Enerji</span>
+                    <span className="text-[10px] text-amber-700/70 dark:text-amber-400/60 leading-tight">Yaşam Destek Ünitesi / Cihaz İçin Elektrik Şart</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+          )}
 
-          <div className="flex flex-col sm:flex-row gap-4 pt-6 border-t border-slate-100 dark:border-slate-700">
-            <button
-              type="button"
-              onClick={handleKonumAl}
-              onFocus={() => handleFocus("Konumumu Al Butonu. Basıldığında telefonunuzun anlık konumunu tarayıcıdan alır.")}
-              aria-label="Geçerli coğrafi konumumu al"
-              className="px-6 py-4 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold rounded-xl hover:bg-slate-200 dark:hover:bg-slate-600 transition-all border border-slate-200 dark:border-slate-600 focus:ring-2 focus:ring-slate-400 outline-none flex items-center justify-center gap-2 ring-offset-2 dark:ring-offset-slate-800"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-              Konumumu Al
-            </button>
+          {/* STEP 3: Destek Detayları */}
+          {step === 3 && (
+            <div className="space-y-6 animate-fade-in-up">
+              <div>
+                <label htmlFor="medicalEquipmentDetails" className="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300 uppercase tracking-tight text-xs">
+                  Tıbbi Cihaz / İlaç / Ekipman Detayları
+                </label>
+                <input
+                  type="text"
+                  id="medicalEquipmentDetails"
+                  name="medicalEquipmentDetails"
+                  value={formData.medicalEquipmentDetails}
+                  onChange={handleInputChange}
+                  placeholder="Kullandığınız cihazın markası, ilacı, dialize girme sıklığı vb..."
+                  className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl focus:ring-4 focus:ring-blue-500/20 outline-none text-slate-900 dark:text-white transition-all shadow-sm"
+                />
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                 <label className="flex items-center p-5 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 rounded-2xl cursor-pointer hover:shadow-md transition-shadow group">
+                  <div className="flex-shrink-0 w-6 h-6 flex items-center justify-center">
+                    <input
+                      type="checkbox"
+                      name="hasServiceAnimal"
+                      checked={formData.hasServiceAnimal}
+                      onChange={handleInputChange}
+                      className="w-5 h-5 text-emerald-600 rounded-md"
+                    />
+                  </div>
+                  <div className="ml-4">
+                    <span className="block text-xs font-black text-emerald-800 dark:text-emerald-400 uppercase tracking-widest">Hizmet Hayvanı</span>
+                    <span className="text-[10px] text-emerald-700/70 dark:text-emerald-400/60 leading-tight">Rehber Köpek / Yardımcı Hayvanım Var</span>
+                  </div>
+                </label>
+                <div>
+                   <label htmlFor="kat" className="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300 uppercase tracking-tight text-xs">Bulunduğunuz Kat</label>
+                   <input
+                    type="number"
+                    id="kat"
+                    name="kat"
+                    value={formData.kat}
+                    onChange={handleInputChange}
+                    min="0"
+                    className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl focus:ring-4 focus:ring-blue-500/20 outline-none"
+                  />
+                </div>
+              </div>
+              <div className="p-5 bg-slate-50/50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-3xl">
+                 <label className="block text-xs font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-4">Refakatçi / Bakıcı / Proxy Bilgisi (İletişim İçin)</label>
+                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <input
+                      type="text"
+                      placeholder="Refakatçi Ad Soyad"
+                      value={formData.caregiverInfo?.ad}
+                      onChange={(e) => setFormData(prev => ({ ...prev, caregiverInfo: { ...prev.caregiverInfo!, ad: e.target.value } }))}
+                      className="w-full px-5 py-3.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl focus:ring-4 focus:ring-blue-500/10 outline-none"
+                    />
+                    <input
+                      type="tel"
+                      placeholder="Refakatçi Telefon"
+                      value={formData.caregiverInfo?.telefon}
+                      onChange={(e) => setFormData(prev => ({ ...prev, caregiverInfo: { ...prev.caregiverInfo!, telefon: e.target.value } }))}
+                      className="w-full px-5 py-3.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl focus:ring-4 focus:ring-blue-500/10 outline-none"
+                    />
+                 </div>
+              </div>
+            </div>
+          )}
 
-            {isOffline ? (
+          {/* STEP 4: Konum & Onay */}
+          {step === 4 && (
+            <div className="space-y-6 animate-fade-in-up">
+              <div className="flex flex-col gap-4">
+                <button
+                  type="button"
+                  onClick={handleKonumAl}
+                  className={`w-full px-8 py-5 rounded-2xl font-black uppercase tracking-widest text-sm transition-all flex items-center justify-center gap-3 border-2 ${konum ? 'bg-emerald-50 text-emerald-600 border-emerald-500 shadow-lg shadow-emerald-500/20 animate-pulse-subtle' : 'bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-600 hover:bg-slate-200'}`}
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                  {konum ? 'Konum Onaylandı ✓' : 'Konum Seç / Tespit Et'}
+                </button>
+                {konum && (
+                  <div className="text-[10px] text-emerald-600/70 font-mono text-center">Enlem: {konum.lat.toFixed(6)} | Boylam: {konum.lng.toFixed(6)}</div>
+                )}
+              </div>
+              
+              <div className="p-6 bg-slate-900 dark:bg-slate-900 border border-slate-800 rounded-3xl shadow-xl">
+                <div className="flex items-start gap-4 mb-5">
+                   <div className="w-10 h-10 bg-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center shrink-0">
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 00-2 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+                   </div>
+                   <p className="text-[10px] text-slate-400 leading-relaxed">
+                      Verileriniz uçtan uca şifreli olarak 112 Acil Servis ve AFAD protokollerine uygun şekilde saklanır. Kimliğiniz ve verileriniz sadece operasyonel gereklilik durumunda yetkili saha ekiplerine açılır.
+                   </p>
+                </div>
+                <label className="flex items-center gap-4 cursor-pointer p-4 bg-slate-800/50 rounded-2xl hover:bg-slate-800 transition-colors border border-slate-700/50">
+                  <input
+                    type="checkbox"
+                    required
+                    checked={formData.hasConsent}
+                    onChange={handleInputChange}
+                    name="hasConsent"
+                    className="w-6 h-6 text-blue-600 rounded-lg"
+                  />
+                  <span className="text-xs font-black text-white uppercase tracking-wider leading-tight">KVKK / Koşulları <br/><span className="text-blue-400">Onaylıyorum</span></span>
+                </label>
+              </div>
+
+               <textarea
+                name="acilNotlar"
+                value={formData.acilNotlar}
+                onChange={handleInputChange}
+                rows={2}
+                placeholder="Varsa eklemek istediğiniz diğer notlar..."
+                className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl focus:ring-4 focus:ring-blue-500/20 outline-none"
+              ></textarea>
+            </div>
+          )}
+
+          {/* Navigation Buttons */}
+          <div className="flex gap-4 pt-8 mt-4 border-t border-slate-100 dark:border-slate-700">
+            {step > 1 && (
               <button
                 type="button"
-                onClick={handleSmsGonder}
-                onFocus={() => handleFocus("İnternet bağlantınız yok. SMS ile Çevrimdışı Gönder Butonu. Tüm bilgileri doldurduysanız, çağrınızı SMS ile 112'ye iletmek için basınız.")}
-                className="flex-1 px-8 py-4 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-xl transition-all shadow-lg flex items-center justify-center gap-2 outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-slate-800 hover:-translate-y-0.5 hover:shadow-xl"
+                onClick={() => setStep(step - 1)}
+                className="px-8 py-5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-black uppercase tracking-widest text-xs rounded-2xl hover:bg-slate-200 transition-all flex items-center justify-center gap-2 border border-slate-200 dark:border-slate-700"
               >
-                SMS İle Çevrimdışı Gönder
-                <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+                Geri
+              </button>
+            )}
+            
+            {step < 4 ? (
+              <button
+                type="button"
+                onClick={() => {
+                   if (step === 1 && (!formData.ad || !formData.telefon)) {
+                      alert("Zorunlu alanları (Ad, Telefon) lütfen doldurun.");
+                      return;
+                   }
+                   setStep(step + 1);
+                   window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="flex-1 px-10 py-5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-black uppercase tracking-widest text-xs rounded-2xl transition-all shadow-xl shadow-blue-500/30 flex items-center justify-center gap-3 active:scale-95"
+              >
+                Sonraki Adım
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
               </button>
             ) : (
               <button
                 type="submit"
                 disabled={loading}
-                aria-busy={loading}
-                onFocus={() => handleFocus("Gönder Butonu. Tüm bilgileri doldurduysanız, çağrınızı merkeze iletmek için basınız.")}
-                className={`flex-1 px-8 py-4 text-white font-bold rounded-xl transition-all shadow-lg flex items-center justify-center gap-2 outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-slate-800 ${loading ? 'bg-blue-400 cursor-not-allowed opacity-80' : 'bg-blue-600 hover:bg-blue-700 hover:-translate-y-0.5 hover:shadow-xl'}`}
+                className={`flex-1 px-10 py-5 text-white font-black uppercase tracking-widest text-xs rounded-2xl transition-all shadow-xl flex items-center justify-center gap-3 active:scale-95 ${loading ? 'bg-emerald-400 cursor-not-allowed' : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-emerald-500/30'}`}
               >
-                {loading ? (
-                  <>
-                    <svg className="animate-spin -ml-1 mr-2 h-5 w-5 text-white" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    Sisteme İletiliyor...
-                  </>
-                ) : (
-                  <>
-                    Yardım Çağrısı Gönder
-                    <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
-                  </>
-                )}
+                {loading ? 'İletiliyor...' : (formMode === 'PRE_DISASTER' ? 'Kaydı Tamamla' : 'Çağrıyı Gönder')}
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
               </button>
             )}
           </div>
